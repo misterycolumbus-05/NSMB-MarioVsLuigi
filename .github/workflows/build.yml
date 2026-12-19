@@ -29,7 +29,7 @@ jobs:
       - name: Instalar Unity
         uses: xrtk/unity-setup@v7
         with:
-          version-file-path: '**/ProjectSettings/ProjectVersion.txt'
+          version-file-path: 'ProjectSettings/ProjectVersion.txt'
           build-targets: Android
 
       # Activa la licencia gratuita (Personal) con tus secretos
