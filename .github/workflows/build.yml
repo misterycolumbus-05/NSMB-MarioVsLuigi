@@ -25,29 +25,50 @@ jobs:
           lfs: true
           submodules: recursive
 
-      # Instala Unity (la versión que pide el proyecto) con el módulo de Android
-      - name: Instalar Unity
-        uses: xrtk/unity-setup@v7
-        with:
-          version-file-path: 'ProjectSettings/ProjectVersion.txt'
-          build-targets: Android
+      # Lee la versión de Unity que pide el proyecto
+      - name: Leer versión de Unity
+        run: |
+          LINE=$(grep m_EditorVersionWithRevision ProjectSettings/ProjectVersion.txt)
+          VERSION=$(echo "$LINE" | sed -E 's/.*: ([0-9a-zA-Z.]+) \(([0-9a-f]+)\).*/\1/')
+          CHANGESET=$(echo "$LINE" | sed -E 's/.*: ([0-9a-zA-Z.]+) \(([0-9a-f]+)\).*/\2/')
+          echo "UNITY_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "UNITY_CHANGESET=$CHANGESET" >> "$GITHUB_ENV"
+          echo "Versión: $VERSION  Changeset: $CHANGESET"
 
-      # Activa la licencia gratuita (Personal) con tus secretos
+      # Instala el Unity CLI oficial y con él el Editor + módulo de Android
+      - name: Instalar Unity CLI
+        run: |
+          curl -fsSL https://unity.com/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          command -v unity
+          unity --version || true
+
+      - name: Instalar Unity Editor (Android)
+        run: |
+          unity install "$UNITY_VERSION" --changeset "$UNITY_CHANGESET" -m android --cm --yes --accept-eula
+          ls "$HOME/Unity/Hub/Editor/$UNITY_VERSION/Editor" | head
+
+      # Activa la licencia gratuita (Personal) con tu correo y contraseña
       - name: Activar licencia
-        uses: xrtk/activate-unity-license@v5.1
-        with:
-          license-type: 'Personal'
-          username: ${{ secrets.UNITY_USERNAME }}
-          password: ${{ secrets.UNITY_PASSWORD }}
-          auth-key: ${{ secrets.UNITY_2FA_KEY }}
+        env:
+          UNITY_USERNAME: ${{ secrets.UNITY_USERNAME }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_2FA_KEY: ${{ secrets.UNITY_2FA_KEY }}
+          UNITY_EDITOR_PATH: /home/runner/Unity/Hub/Editor/${{ env.UNITY_VERSION }}/Editor/Unity
+        run: |
+          npm install -g @rage-against-the-pixel/unity-cli
+          unity-cli activate-license --license personal --verbose
 
       # Compila usando Assets/Editor/CIBuild.cs
       - name: Compilar APK
-        uses: xrtk/unity-action@v6.1
-        with:
-          build-target: Android
-          log-name: Android-Build
-          args: '-quit -batchmode -nographics -executeMethod CIBuild.BuildAndroid'
+        run: |
+          "$HOME/Unity/Hub/Editor/$UNITY_VERSION/Editor/Unity" \
+            -quit -batchmode -nographics \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -buildTarget Android \
+            -executeMethod CIBuild.BuildAndroid \
+            -logFile -
 
       - name: Subir el APK
         uses: actions/upload-artifact@v4
