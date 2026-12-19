@@ -7,8 +7,8 @@ jobs:
   build:
     name: Compilar APK
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
-      # Libera espacio en disco (Unity + Android pesan mucho)
       - name: Liberar espacio
         uses: jlumbroso/free-disk-space@main
         with:
@@ -25,30 +25,32 @@ jobs:
           lfs: true
           submodules: recursive
 
-      - name: Cache de librerías de Unity
-        uses: actions/cache@v4
+      # Instala Unity (la versión que pide el proyecto) con el módulo de Android
+      - name: Instalar Unity
+        uses: xrtk/unity-setup@v7
         with:
-          path: Library
-          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-Android-
+          version-file-path: '**/ProjectSettings/ProjectVersion.txt'
+          build-targets: Android
 
-      - name: Compilar con Unity
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      # Activa la licencia gratuita (Personal) con tus secretos
+      - name: Activar licencia
+        uses: xrtk/activate-unity-license@v5.1
         with:
-          targetPlatform: Android
-          unityVersion: auto          # lee la versión de ProjectSettings/ProjectVersion.txt
-          androidExportType: androidPackage   # genera .apk
-          androidTargetSdkVersion: AndroidApiLevel34
-          allowDirtyBuild: true
-          buildName: MvL-Touch
+          license-type: 'Personal'
+          username: ${{ secrets.UNITY_USERNAME }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+          auth-key: ${{ secrets.UNITY_2FA_KEY }}
+
+      # Compila usando Assets/Editor/CIBuild.cs
+      - name: Compilar APK
+        uses: xrtk/unity-action@v6.1
+        with:
+          build-target: Android
+          log-name: Android-Build
+          args: '-quit -batchmode -nographics -executeMethod CIBuild.BuildAndroid'
 
       - name: Subir el APK
         uses: actions/upload-artifact@v4
         with:
           name: MvL-Touch-APK
-          path: build/Android
+          path: Builds/Android
