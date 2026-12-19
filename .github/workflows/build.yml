@@ -1,0 +1,54 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:   # se ejecuta a mano desde la pestaña Actions
+
+jobs:
+  build:
+    name: Compilar APK
+    runs-on: ubuntu-latest
+    steps:
+      # Libera espacio en disco (Unity + Android pesan mucho)
+      - name: Liberar espacio
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          swap-storage: true
+
+      - name: Descargar el proyecto
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          submodules: recursive
+
+      - name: Cache de librerías de Unity
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Compilar con Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: auto          # lee la versión de ProjectSettings/ProjectVersion.txt
+          androidExportType: androidPackage   # genera .apk
+          androidTargetSdkVersion: AndroidApiLevel34
+          allowDirtyBuild: true
+          buildName: MvL-Touch
+
+      - name: Subir el APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MvL-Touch-APK
+          path: build/Android
