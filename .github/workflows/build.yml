@@ -58,7 +58,8 @@ jobs:
           UNITY_EDITOR_PATH: /home/runner/Unity/Hub/Editor/${{ env.UNITY_VERSION }}/Editor/Unity
         run: |
           npm install -g @rage-against-the-pixel/unity-cli
-          unity-cli activate-license --license personal --verbose
+          unity-cli activate-license --license personal --email "$UNITY_USERNAME" --password "$UNITY_PASSWORD" --verbose
+          unity-cli license-context || true
 
       # Compila usando Assets/Editor/CIBuild.cs
       - name: Compilar APK
